@@ -142,6 +142,7 @@ CODES = {
                    '육아휴직', '가족돌봄휴가', '무급휴가']),
     'E': ('성별', ['남', '여']),
     'F': ('퇴직사유', ['자진퇴사', '계약만료', '권고사직', '해고', '정년', '사망']),
+    'G': ('승인상태', ['승인', '미승인']),
 }
 for col, (name, items) in CODES.items():
     c = cs[f'{col}4']
@@ -328,8 +329,8 @@ title_block(at, '근태기록', '출퇴근 시각을 매일 기록합니다. 근
 legend(at, 3, '시각은 09:00 형식으로 입력합니다.  ·  휴게시간은 시간 단위 숫자(1 = 1시간)로 넣습니다.  ·  '
               '자정을 넘겨 퇴근한 경우에도 퇴근 시각만 그대로 적으면 근무시간이 맞게 계산됩니다.')
 hdr = ['날짜', '요일', '사번', '성명', '출근', '퇴근', '휴게(h)', '근무시간', '연장시간',
-       '야간시간', '보상휴가', '근태구분', '프로젝트', '비고']
-header_row(at, 4, hdr, [13, 7, 10, 11, 9, 9, 10, 11, 11, 11, 11, 12, 18, 22],
+       '야간시간', '보상휴가', '근태구분', '프로젝트', '비고', '점심시작', '점심종료', '승인상태']
+header_row(at, 4, hdr, [13, 7, 10, 11, 9, 9, 10, 11, 11, 11, 11, 12, 18, 22, 10, 10, 11],
            auto_cols=(2, 4, 8, 9, 10, 11))
 at.freeze_panes = 'E5'
 
@@ -353,16 +354,21 @@ for r in range(AT_FIRST, AT_LAST + 1):
         f'(MOD(F{r},1)-TIME(22,0,0))*24,IF(MOD(F{r},1)<TIME(6,0,0),'
         f'(MOD(F{r},1)+1-TIME(22,0,0))*24,0)),2))', fmt='0.00', auto=True)
     # 보상휴가 = 가산율을 포함한 환산 시간 (취업규칙 제21조제4항)
+    # 승인된 날에만 발생한다. 연장시간(I)은 사실 기록이므로 승인과 무관하게 그대로 둔다.
+    # 사전 승인 없이 일찍 출근해 생긴 초과시간까지 채무로 쌓이는 것을 막기 위한 것이다.
     body_cell(at, r, 11,
-        f'=IF(H{r}="","",ROUND(IF(L{r}="휴일근로",MIN(H{r},8)*1.5+MAX(0,H{r}-8)*2,'
-        f'I{r}*1.5)+N(J{r})*0.5,2))', fmt='0.00', auto=True)
+        f'=IF(H{r}="","",IF($Q{r}<>"승인",0,ROUND(IF(L{r}="휴일근로",'
+        f'MIN(H{r},8)*1.5+MAX(0,H{r}-8)*2,I{r}*1.5)+N(J{r})*0.5,2)))', fmt='0.00', auto=True)
     body_cell(at, r, 12)                     # 근태구분
     body_cell(at, r, 13)                     # 프로젝트
     body_cell(at, r, 14, center=False)       # 비고
+    body_cell(at, r, 15, fmt='hh:mm')        # 점심시작
+    body_cell(at, r, 16, fmt='hh:mm')        # 점심종료
+    body_cell(at, r, 17)                     # 승인상태
 
 exa = [datetime.date(2026, 5, 6), None, 'M001', None,
        datetime.time(9, 0), datetime.time(23, 0), 1, None, None, None, None,
-       '정상', '코오롱 헌인마을', '마감 대응']
+       '정상', '코오롱 헌인마을', '마감 대응', None, None, '승인']
 for i, v in enumerate(exa, start=1):
     if i in (2, 4, 8, 9, 10, 11) or v is None:
         continue
@@ -374,6 +380,7 @@ for i, v in enumerate(exa, start=1):
         cell.number_format = 'yyyy-mm-dd'
 
 dv(at, 'L', AT_FIRST, AT_LAST, 'C', 10)
+dv(at, 'Q', AT_FIRST, AT_LAST, 'G', 2)
 
 nrow = AT_LAST + 2
 at.cell(row=nrow, column=1,
@@ -395,7 +402,16 @@ at.cell(row=nrow + 5, column=1,
         value='· 「조퇴」는 사원이 사정이 생겨 먼저 간 날입니다. 회사가 먼저 가라고 한 날은 「단축근무」로 적으세요. '
               '임금은 소정근로시간 전부를 지급하며 연차에서 차감하지 않습니다. 둘을 섞어 적으면 월별집계의 조퇴 건수가 '
               '사원의 잘못처럼 보입니다.')
-for i in range(6):
+at.cell(row=nrow + 6, column=1,
+        value='· 「승인상태」가 「승인」인 날만 보상휴가가 발생합니다. 연장근로는 회사가 지시하거나 승인해서 하는 것이므로 '
+              '(취업규칙 제21조제1항), 사전 승인 없이 일찍 출근해 생긴 초과시간은 가산 대상이 아닙니다.')
+at.cell(row=nrow + 7, column=1,
+        value='· 다만 「연장시간」은 승인 여부와 관계없이 사실대로 계산됩니다. 기록을 지우면 안 되기 때문입니다. '
+              '월별집계에서 「연장시간」과 「승인 연장」이 다르면 승인하지 않은 초과근로가 있다는 뜻입니다.')
+at.cell(row=nrow + 8, column=1,
+        value='· 그 차이를 그냥 두지 마세요. 실제로 일을 시킨 것이면 「승인」으로 바꾸고, 아니라면 시업시각 전에 '
+              '업무를 시작하지 않도록 알려 주세요. 알면서 두면 묵시적으로 승인한 것이 되어 수당을 지급해야 합니다.')
+for i in range(9):
     at.cell(row=nrow + i, column=1).font = Font(name=F, size=9, color=GRAY)
 
 # ============================================================
@@ -414,10 +430,10 @@ sm['B3'].border = BOX
 sm['C3'] = '← 반드시 해당 월 1일 날짜로 넣으세요. (예: 2026-05-01)'
 sm['C3'].font = Font(name=F, size=9, color=GRAY)
 
-hdr = ['사번', '성명', '재직상태', '근무일수', '총 근무시간', '연장시간',
+hdr = ['사번', '성명', '재직상태', '근무일수', '총 근무시간', '연장시간', '승인 연장',
        '지각', '조퇴', '결근', '연차사용', '기타휴가']
-header_row(sm, 4, hdr, [10, 11, 11, 11, 13, 11, 8, 8, 8, 11, 11],
-           auto_cols=tuple(range(1, 12)))
+header_row(sm, 4, hdr, [10, 11, 11, 11, 13, 11, 11, 8, 8, 8, 11, 11],
+           auto_cols=tuple(range(1, 13)))
 sm.freeze_panes = 'C5'
 
 A_ = f'근태기록!$A${AT_FIRST}:$A${AT_LAST}'
@@ -425,6 +441,7 @@ C_ = f'근태기록!$C${AT_FIRST}:$C${AT_LAST}'
 H_ = f'근태기록!$H${AT_FIRST}:$H${AT_LAST}'
 I_ = f'근태기록!$I${AT_FIRST}:$I${AT_LAST}'
 J_ = f'근태기록!$L${AT_FIRST}:$L${AT_LAST}'
+Q_ = f'근태기록!$Q${AT_FIRST}:$Q${AT_LAST}'
 LB = f'휴가대장!$B${LV_FIRST}:$B${LV_LAST}'
 LD = f'휴가대장!$D${LV_FIRST}:$D${LV_LAST}'
 LE = f'휴가대장!$E${LV_FIRST}:$E${LV_LAST}'
@@ -440,11 +457,12 @@ for r in range(EMP_FIRST, EMP_LAST + 1):
     body_cell(sm, r, 4, f'={g}COUNTIFS({C_},$A{r},{RANGE},{H_},">0"))', fmt='0', auto=True)
     body_cell(sm, r, 5, f'={g}SUMIFS({H_},{C_},$A{r},{RANGE}))', fmt='0.00', auto=True)
     body_cell(sm, r, 6, f'={g}SUMIFS({I_},{C_},$A{r},{RANGE}))', fmt='0.00', auto=True)
-    body_cell(sm, r, 7, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"지각"))', fmt='0', auto=True)
-    body_cell(sm, r, 8, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"조퇴"))', fmt='0', auto=True)
-    body_cell(sm, r, 9, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"결근"))', fmt='0', auto=True)
-    body_cell(sm, r, 10, f'={g}SUMIFS({LF},{LB},$A{r},{LE},"연차",{LRANGE}))', fmt='0.0', auto=True)
-    body_cell(sm, r, 11, f'={g}SUMIFS({LF},{LB},$A{r},{LRANGE})-'
+    body_cell(sm, r, 7, f'={g}SUMIFS({I_},{C_},$A{r},{RANGE},{Q_},"승인"))', fmt='0.00', auto=True)
+    body_cell(sm, r, 8, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"지각"))', fmt='0', auto=True)
+    body_cell(sm, r, 9, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"조퇴"))', fmt='0', auto=True)
+    body_cell(sm, r, 10, f'={g}COUNTIFS({C_},$A{r},{RANGE},{J_},"결근"))', fmt='0', auto=True)
+    body_cell(sm, r, 11, f'={g}SUMIFS({LF},{LB},$A{r},{LE},"연차",{LRANGE}))', fmt='0.0', auto=True)
+    body_cell(sm, r, 12, f'={g}SUMIFS({LF},{LB},$A{r},{LRANGE})-'
                          f'SUMIFS({LF},{LB},$A{r},{LE},"연차",{LRANGE}))', fmt='0.0', auto=True)
 
 nrow = EMP_LAST + 2
@@ -452,7 +470,11 @@ sm.cell(row=nrow, column=1,
         value='· 「근무일수」는 근태기록에 출근·퇴근이 모두 적혀 근무시간이 0보다 큰 날의 수입니다.')
 sm.cell(row=nrow + 1, column=1,
         value='· 「기타휴가」는 연차를 뺀 나머지(경조·병가·공가·출산·육아 등) 전부의 합계입니다.')
-for i in range(2):
+sm.cell(row=nrow + 2, column=1,
+        value='· 「연장시간」은 8시간을 넘긴 시간 전부이고, 「승인 연장」은 그중 승인한 것만입니다. '
+              '보상휴가는 승인분에만 발생합니다. 두 값이 다르면 승인하지 않은 초과근로가 있다는 뜻이므로 '
+              '매월 확인해서 승인하거나, 시업시각 전 업무 시작을 하지 않도록 정리하세요.')
+for i in range(3):
     sm.cell(row=nrow + i, column=1).font = Font(name=F, size=9, color=GRAY)
 
 # ============================================================
