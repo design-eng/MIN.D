@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-"""서비스디자인 중간 보고서 채점표(30점) xlsx 생성.
+"""서비스디자인 중간평가 채점표(30점) xlsx 생성.
 
 사용법:
-    python3 집계-중간보고서.py <출력디렉터리> <채점.tsv>
+    python3 집계-중간평가.py <출력디렉터리> <채점.tsv>
 
 채점.tsv 열 순서 (탭 구분, 머리글 없음):
-    학번  이름  분반  시스템  흐름  규격  상태  일정  메모
+    학번  이름  분반  화면  컨셉  색글자  규격  제출  메모
 
 점수를 비워 두면 그 칸은 빈칸으로 둔다(미제출 등).
-배점은 8주차 안내문 「평가에서 보는 다섯 가지」를 그대로 따른다.
-    시스템 8 · 흐름 7 · 규격 6 · 상태 5 · 일정 4 = 30
+제출물은 10/14 에 낸 한 장짜리 Figma 보드다 — 무드보드 · 색/글자 · 화면 모음.
+    화면 8 · 컨셉 6 · 색글자 6 · 규격 6 · 제출 4 = 30
 """
 import sys, os
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 
-BAEJEOM = [("시스템", 8), ("흐름", 7), ("규격", 6), ("상태", 5), ("일정", 4)]
+BAEJEOM = [("화면", 8), ("컨셉", 6), ("색글자", 6), ("규격", 6), ("제출", 4)]
 YELLOW = PatternFill("solid", fgColor="FFFDF0")
 HEAD = PatternFill("solid", fgColor="EFEFEF")
 THIN = Side(style="thin", color="BFBFBF")
@@ -39,7 +39,7 @@ def read_rows(path):
 def build(rows, out):
     wb = Workbook()
     ws = wb.active
-    ws.title = "중간보고서"
+    ws.title = "중간평가"
 
     head = ["번호", "이름", "학번", "분반"] + [f"{n}/{p}" for n, p in BAEJEOM] + ["중간/30", "메모"]
     ws.append(head)
@@ -80,23 +80,23 @@ def build(rows, out):
     ws.freeze_panes = "A2"
 
     ws2 = wb.create_sheet("배점 기준")
-    ws2.append(["항목", "배점", "보는 것 (8주차 안내문)"])
+    ws2.append(["항목", "배점", "보는 것"])
     for i in range(1, 4):
         c = ws2.cell(row=1, column=i)
         c.font = Font(bold=True, size=10)
         c.fill = HEAD
     for n, p, d in [
-        ("시스템", 8, "시스템으로 조립되었는가 — 직접 그린 요소가 남아 있지 않은가. 2학기 전체의 기준"),
-        ("흐름", 7, "흐름이 이어지는가 — 화면 수가 아니라 처음부터 끝까지 따라갈 수 있는가"),
-        ("규격", 6, "규격이 지켜지는가 — 같은 요소가 화면마다 같은 크기와 같은 자리에 있는가"),
-        ("상태", 5, "상태와 예외가 있는가 — 빈 화면·불러오는 중·오류. 정상 화면만 있으면 절반"),
-        ("일정", 4, "남은 작업이 현실적인가 — 남은 기간에 못 할 계획을 적어 내면 그 자체가 문제"),
+        ("화면", 8, "화면 분량과 마무리 — 그 시점까지 만든 화면 수, 미완성·빈 화면 여부"),
+        ("컨셉", 6, "컨셉과 무드보드 — 서비스 방향이 무드보드와 키워드로 드러나는가"),
+        ("색글자", 6, "색·글자 체계 — 색 단계와 서체가 값으로 정리되고 화면에 실제로 쓰였는가"),
+        ("규격", 6, "규격 일관성 — 같은 요소가 화면마다 같은 크기와 같은 자리에 있는가"),
+        ("제출", 4, "제출 상태 — Figma 링크와 PDF 둘 다, 파일 이름, 기한과 재제출"),
     ]:
         ws2.append([n, p, d])
     ws2.append(["합계", 30, ""])
     ws2.append([])
-    ws2.append(["감점", "", "PDF 와 Figma 링크 중 한쪽만 내면 미제출. 겹치는 화면에 복제본이 남아 있으면 감점."])
-    ws2.append(["", "", "가장 중요한 장인 화면 목록표는 시스템·흐름 항목에 함께 반영한다."])
+    ws2.append(["비고", "", "제출물은 2026-10-14 에 낸 한 장짜리 Figma 보드다 — 무드보드 · 색/글자 · 화면 모음."])
+    ws2.append(["", "", "대용량 첨부가 만료된 학생은 Figma 파일을 열어 같은 기준으로 보았다."])
     for c_, w in zip("ABC", (10, 7, 86)):
         ws2.column_dimensions[c_].width = w
     for row in range(2, 11):
@@ -108,7 +108,7 @@ def build(rows, out):
             )
 
     os.makedirs(out, exist_ok=True)
-    path = os.path.join(out, "서비스디자인_중간보고서_2026-2.xlsx")
+    path = os.path.join(out, "서비스디자인_중간평가_2026-2.xlsx")
     wb.save(path)
     return path
 
