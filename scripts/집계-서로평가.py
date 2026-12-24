@@ -208,11 +208,13 @@ def write_sheet(ws, title, students, tally, submitted):
     ws.title = title
     ws.append([f"서비스디자인 {title} · 서로평가(듣는 사람 기록지) · 1주차"])
     ws["A1"].font = Font(name=KO, size=12, bold=True)
-    ws.append(["동료가 매긴 100점 환산 점수의 평균. 본인이 본인을 평가한 줄은 뺐다."])
+    ws.append(["동료가 매긴 100점 환산 점수의 평균과, 그것을 10점 만점으로 바꾼 값. "
+               "본인이 본인을 평가한 줄은 뺐다."])
     ws["A2"].font = Font(name=KO, size=9, color="666666")
     ws.append([])
 
-    head = ["번호", "이름", "학번", "평가 인원", "평균", "최저", "최고", "기록지 제출"]
+    head = ["번호", "이름", "학번", "평가 인원", "평균 / 100", "환산 / 10",
+            "최저", "최고", "기록지 제출"]
     ws.append(head)
     for c in ws[4]:
         c.font = Font(name=KO, size=10, bold=True)
@@ -222,8 +224,10 @@ def write_sheet(ws, title, students, tally, submitted):
 
     for i, (name, sid) in enumerate(students):
         got = tally.get(sid, [])
-        avg = round(sum(got) / len(got), 1) if got else ""
-        ws.append([i + 1, name, sid, len(got) or "", avg,
+        mean = sum(got) / len(got) if got else None
+        avg = round(mean, 1) if got else ""
+        ten = round(mean / 10, 1) if got else ""   # 100점 평균을 10점 만점으로
+        ws.append([i + 1, name, sid, len(got) or "", avg, ten,
                    min(got) if got else "", max(got) if got else "",
                    "제출" if sid in submitted else "미제출"])
         r = ws.max_row
@@ -232,12 +236,16 @@ def write_sheet(ws, title, students, tally, submitted):
             c.border = Border(bottom=THIN)
             c.alignment = Alignment(horizontal="center", vertical="center")
         ws.cell(r, 2).alignment = Alignment(horizontal="left", vertical="center")
+        # 성적에 그대로 쓰는 칸이므로 눈에 띄게 둔다
+        ws.cell(r, 6).font = Font(name=KO, size=10, bold=True)
+        ws.cell(r, 6).number_format = "0.0"
         if sid not in submitted:
-            ws.cell(r, 8).font = Font(name=KO, size=10, bold=True, color="B00000")
+            ws.cell(r, 9).font = Font(name=KO, size=10, bold=True, color="B00000")
         if not got:
-            ws.cell(r, 5).font = Font(name=KO, size=10, color="999999")
+            for col in (5, 6):
+                ws.cell(r, col).font = Font(name=KO, size=10, color="999999")
 
-    for col, w in zip("ABCDEFGH", (5, 10, 12, 10, 9, 8, 8, 11)):
+    for col, w in zip("ABCDEFGHI", (5, 10, 12, 10, 11, 10, 8, 8, 11)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A5"
 
