@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""성적 종합표 — 서비스디자인 2026-2학기.
+"""성적 종합표 — 서비스디자인 2026-2학기. 100점 만점.
 
-이미 집계한 것과 앞으로 채울 것을 한 표에 모은다.
+  기말  30점   패널을 보고 매긴다 — 완성도 10 · 전문성 8 · 미감 7 · 성실도 5
+  중간  30점   중간 보고서
+  출석  20점   집계-출석점수.py 가 낸 값을 가져온다
+  과제  10점   주차별 제출물
+  기타  10점   집계-서로평가.py 가 낸 10점 환산값을 넣는다
 
-  출석      20점   집계-출석점수.py 가 낸 값을 가져온다
-  서로평가  10점   집계-서로평가.py 가 낸 값을 가져온다
-  기말      30점   패널을 보고 매긴다 — 완성도 10 · 전문성 8 · 미감 7 · 성실도 5
-
-기말 네 칸은 비워 두고 합계와 총점에 수식을 걸어 둔다. 값을 치면
-그 자리에서 더해지므로, 나중에 다시 돌리지 않아도 된다.
+아직 자료가 없는 칸은 비워 두고 합계와 총점에 수식을 걸어 둔다. 값을
+치면 그 자리에서 더해지므로 나중에 다시 돌리지 않아도 된다.
 (2026-12-24 교수님 확정 배점)
 
 실행
@@ -59,16 +59,18 @@ def read_roster(path):
 
 def write_sheet(ws, title, people, attendance, peer):
     ws.title = title
-    ws.append([f"서비스디자인 {title} · 성적 종합 · 2026-2학기"])
+    ws.append([f"서비스디자인 {title} · 성적 종합 · 2026-2학기 · 100점 만점"])
     ws["A1"].font = Font(name=KO, size=12, bold=True)
-    ws.append(["출석 20 · 서로평가 10 · 기말 30(완성도 10 · 전문성 8 · 미감 7 · 성실도 5) = 60점. "
-               "연한 칸만 채우면 합계가 따라 바뀐다."])
+    ws.append(["기말 30(완성도 10 · 전문성 8 · 미감 7 · 성실도 5) · 중간 30 · 출석 20 · "
+               "과제 10 · 기타 10. 연한 칸만 채우면 합계가 따라 바뀐다."])
     ws["A2"].font = Font(name=KO, size=9, color="666666")
     ws.append([])
 
-    head = ["번호", "이름", "학번", "출석 / 20", "서로평가 / 10"]
+    #  A    B    C      D         E         F      G       H~K        L       M
+    # 번호 이름 학번  출석/20  기타/10  중간/30 과제/10  기말 네 칸  기말/30 총점/100  메모
+    head = ["번호", "이름", "학번", "출석 / 20", "기타 / 10", "중간 / 30", "과제 / 10"]
     head += [f"{name} / {full}" for name, full in FINAL]
-    head += ["기말 / 30", "총점 / 60", "메모"]
+    head += ["기말 / 30", "총점 / 100", "메모"]
     ws.append(head)
     for c in ws[4]:
         c.font = Font(name=KO, size=10, bold=True)
@@ -76,19 +78,23 @@ def write_sheet(ws, title, people, attendance, peer):
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         c.border = Border(top=THIN, bottom=THIN)
 
-    first_final = 6                       # F열 = 완성도
+    col_mid, col_task = 6, 7                       # 중간 · 과제
+    first_final = 8                                # 기말 세부가 시작하는 열
     last_final = first_final + len(FINAL) - 1
-    col_sum = last_final + 1
-    col_total = col_sum + 1
+    col_final = last_final + 1                     # 기말 합계
+    col_total = col_final + 1
     col_memo = col_total + 1
+    # 직접 채우는 칸 — 중간 · 과제 · 기말 네 칸 · 메모
+    fillable = [col_mid, col_task] + list(range(first_final, last_final + 1)) + [col_memo]
 
     for i, (name, sid) in enumerate(people):
         r = ws.max_row + 1
         a, b = get_column_letter(first_final), get_column_letter(last_final)
+        fin = get_column_letter(col_final)
         ws.append([i + 1, name, sid, attendance.get(sid, ""), peer.get(sid, ""),
-                   "", "", "", "",
-                   f"=IF(COUNT({a}{r}:{b}{r})=0,\"\",SUM({a}{r}:{b}{r}))",
-                   f"=IF(COUNT(D{r}:E{r})=0,\"\",SUM(D{r}:E{r})+N({get_column_letter(col_sum)}{r}))",
+                   "", "", "", "", "", "",
+                   f'=IF(COUNT({a}{r}:{b}{r})=0,"",SUM({a}{r}:{b}{r}))',
+                   f'=IF(COUNT(D{r}:G{r})=0,"",SUM(D{r}:G{r})+N({fin}{r}))',
                    ""])
         for c in ws[r]:
             c.font = Font(name=KO, size=10)
@@ -96,15 +102,14 @@ def write_sheet(ws, title, people, attendance, peer):
             c.alignment = Alignment(horizontal="center", vertical="center")
         ws.cell(r, 2).alignment = Alignment(horizontal="left", vertical="center")
         ws.cell(r, col_memo).alignment = Alignment(horizontal="left", vertical="center")
-        for col in range(first_final, last_final + 1):
+        for col in fillable:
             ws.cell(r, col).fill = FILLABLE
-        ws.cell(r, col_memo).fill = FILLABLE
-        for col in (col_sum, col_total):
+        for col in (col_final, col_total):
             ws.cell(r, col).font = Font(name=KO, size=10, bold=True)
         if not peer.get(sid):
             ws.cell(r, 5).font = Font(name=KO, size=10, color="999999")
 
-    widths = [5, 10, 12, 10, 12] + [9] * len(FINAL) + [10, 10, 34]
+    widths = [5, 10, 12, 10, 10, 10, 10] + [9] * len(FINAL) + [10, 11, 30]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.row_dimensions[4].height = 30
