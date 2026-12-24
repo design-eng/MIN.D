@@ -13,5 +13,6 @@ dist/*.zip
 # 언제든 다시 만든다.
 dist/출석/
 dist/서로평가/
+dist/성적/
 
 __pycache__/
